@@ -1,5 +1,5 @@
 'use strict';
-const VERSAO = '1.0.0';
+const VERSAO = '1.1.0';
 
 /* ================= Utilidades ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -222,38 +222,40 @@ const CAB_L = ['ID', 'Data', 'Tipo', 'Categoria', 'CategoriaID', 'Descricao', 'V
 const CAB_C = ['ID', 'Emoji', 'Nome', 'Tipo', 'Ordem', 'Excluido', 'AtualizadoEm'];
 
 const Sync = {
-  token: null, expira: 0, cliente: null, rodando: false, timer: null, ultimo: null, erro: null,
+  token: null, expira: 0, rodando: false, timer: null, ultimo: null, erro: null,
 
-  carregarGIS() {
-    if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
-    return new Promise((res, rej) => {
-      const s = document.createElement('script');
-      s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-      s.onload = res; s.onerror = () => rej(new Error('Sem internet para carregar o login do Google'));
-      document.head.appendChild(s);
-    });
-  },
   tokenValido() { return this.token && Date.now() < this.expira - 60000; },
+  redirectUri() { return location.origin + location.pathname.replace(/index\.html$/, ''); },
 
-  // Precisa ser chamado a partir de um toque do usuário (o iOS bloqueia popup fora disso)
-  async pedirToken(silencioso) {
+  // Login por redirecionamento (popup não funciona bem no app da Tela de Início do iPhone)
+  async pedirToken(jaConectado) {
     const clientId = await DB.cfg('clientId');
     if (!clientId) throw new Error('Informe o Client ID do Google em Ajustes');
-    await this.carregarGIS();
-    return new Promise((res, rej) => {
-      this.cliente = google.accounts.oauth2.initTokenClient({
-        client_id: clientId, scope: ESCOPO,
-        callback: r => {
-          if (r.error) return rej(new Error(r.error_description || r.error));
-          this.token = r.access_token; this.expira = Date.now() + (r.expires_in || 3600) * 1000;
-          try { localStorage.setItem('gtk', JSON.stringify({ t: this.token, e: this.expira })); } catch (_) {}
-          DB.cfg('googleConectado', true);
-          res();
-        },
-        error_callback: e => rej(new Error(e && e.type === 'popup_closed' ? 'Login cancelado' : 'Falha no login do Google'))
-      });
-      this.cliente.requestAccessToken({ prompt: silencioso ? '' : 'consent' });
+    const state = uid();
+    localStorage.setItem('oauthState', state);
+    const p = new URLSearchParams({
+      client_id: clientId, redirect_uri: this.redirectUri(), response_type: 'token',
+      scope: ESCOPO, include_granted_scopes: 'true', state
     });
+    if (!jaConectado) p.set('prompt', 'consent');
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + p.toString();
+    return new Promise(() => {}); // a página sai daqui
+  },
+
+  // Chamado ao abrir: lê o token que o Google devolveu no endereço (#access_token=...)
+  async lerRetornoLogin() {
+    if (!location.hash || location.hash.length < 2) return false;
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (!h.has('access_token') && !h.has('error')) return false;
+    history.replaceState(null, '', location.pathname);
+    const esperado = localStorage.getItem('oauthState'); localStorage.removeItem('oauthState');
+    if (h.get('error')) { toast('Login do Google: ' + h.get('error'), 5000); return false; }
+    if (!esperado || h.get('state') !== esperado) { toast('Login inválido, tente de novo', 4000); return false; }
+    this.token = h.get('access_token');
+    this.expira = Date.now() + (Number(h.get('expires_in')) || 3600) * 1000;
+    localStorage.setItem('gtk', JSON.stringify({ t: this.token, e: this.expira }));
+    await DB.cfg('googleConectado', true);
+    return true;
   },
 
   async api(url, opt = {}) {
@@ -456,7 +458,7 @@ function ligarEventos() {
   $('#btnAbrirPlanilha').onclick = async () => window.open(`https://docs.google.com/spreadsheets/d/${await DB.cfg('planilhaId')}`, '_blank');
   $('#btnDesconectar').onclick = async () => {
     if (!confirm('Desconectar do Google? Os dados continuam no iPhone e na planilha.')) return;
-    if (Sync.token && window.google) google.accounts.oauth2.revoke(Sync.token, () => {});
+    if (Sync.token) fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(Sync.token), { method: 'POST', mode: 'no-cors' }).catch(() => {});
     Sync.token = null; localStorage.removeItem('gtk');
     await DB.cfg('googleConectado', false); await DB.cfg('planilhaId', null); renderAjustes();
   };
@@ -488,6 +490,7 @@ function ligarEventos() {
   $('#cfgClientId').value = (await DB.cfg('clientId')) || '';
   try { const g = JSON.parse(localStorage.getItem('gtk') || 'null'); if (g && g.e > Date.now()) { Sync.token = g.t; Sync.expira = g.e; } } catch (_) {}
   ligarEventos(); renderTudo();
-  Sync.sincronizar();
+  const voltouDoLogin = await Sync.lerRetornoLogin();
+  Sync.sincronizar({ interativo: voltouDoLogin });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
 })();

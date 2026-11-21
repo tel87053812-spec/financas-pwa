@@ -20,6 +20,7 @@ App de controle financeiro pessoal para iPhone, feito como PWA (web app instalá
 4. **Credenciais → Criar credenciais → ID do cliente OAuth**:
    - Tipo: **Aplicativo da Web**
    - Origens JavaScript autorizadas: `https://tel87053812-spec.github.io`
+   - URIs de redirecionamento autorizados: `https://tel87053812-spec.github.io/financas-pwa/`
 5. Copie o **Client ID** (termina em `.apps.googleusercontent.com`).
 6. No app: **Ajustes → cole o Client ID → Conectar / sincronizar**.
 
