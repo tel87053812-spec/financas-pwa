@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#10b981">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Finanças">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+<title>Finanças</title>
+</head>
+<body>
+<header class="topo">
+  <h1 id="tituloTela">Início</h1>
+  <button id="btnSync" class="sync" title="Sincronizar">
+    <span id="syncIcone">☁︎</span><span id="syncTexto">Local</span>
+  </button>
+</header>
+
+<main>
+  <!-- INÍCIO -->
+  <section id="tela-inicio" class="tela ativa">
+    <div class="card destaque">
+      <div class="mes-nav">
+        <button class="seta" data-mes="-1">‹</button>
+        <span id="mesAtual"></span>
+        <button class="seta" data-mes="1">›</button>
+      </div>
+      <div class="saldo-label">Gastos no mês</div>
+      <div class="saldo" id="totalDespesas">R$ 0,00</div>
+      <div class="linha-mini">
+        <span>Receitas <b id="totalReceitas">R$ 0,00</b></span>
+        <span>Saldo <b id="saldoMes">R$ 0,00</b></span>
+      </div>
+      <div class="linha-mini"><span>Hoje <b id="totalHoje">R$ 0,00</b></span></div>
+    </div>
+    <div id="listaLancamentos"></div>
+  </section>
+
+  <!-- RESUMO -->
+  <section id="tela-resumo" class="tela">
+    <div class="card">
+      <div class="mes-nav">
+        <button class="seta" data-mes="-1">‹</button>
+        <span class="mesAtualLbl"></span>
+        <button class="seta" data-mes="1">›</button>
+      </div>
+      <div class="seg">
+        <button data-tiporesumo="despesa" class="on">Despesas</button>
+        <button data-tiporesumo="receita">Receitas</button>
+      </div>
+      <div id="resumoCategorias"></div>
+    </div>
+    <div class="card">
+      <h3>Últimos 6 meses</h3>
+      <div id="resumoMeses" class="barras-meses"></div>
+    </div>
+  </section>
+
+  <!-- AJUSTES -->
+  <section id="tela-ajustes" class="tela">
+    <div class="card">
+      <h3>Google Planilhas</h3>
+      <p class="ajuda">Os dados ficam no iPhone e são copiados para uma planilha na sua conta Google.</p>
+      <label>Client ID do Google (OAuth)
+        <input id="cfgClientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" autocapitalize="off">
+      </label>
+      <div id="statusGoogle" class="ajuda"></div>
+      <div class="botoes">
+        <button id="btnConectar" class="btn">Conectar / sincronizar</button>
+        <button id="btnAbrirPlanilha" class="btn sec" hidden>Abrir planilha</button>
+        <button id="btnDesconectar" class="btn sec" hidden>Desconectar</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Exportar e backup</h3>
+      <div class="botoes">
+        <button id="btnExcel" class="btn">Exportar Excel (.xlsx)</button>
+        <button id="btnBackup" class="btn sec">Backup (.json)</button>
+        <label class="btn sec arquivo">Restaurar backup<input type="file" id="inpRestaurar" accept=".json,application/json"></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Categorias</h3>
+      <div id="listaCategorias" class="lista-cat"></div>
+      <div class="nova-cat">
+        <input id="novaCatEmoji" maxlength="4" placeholder="🙂" class="emoji-inp">
+        <input id="novaCatNome" placeholder="Nova categoria">
+        <select id="novaCatTipo"><option value="despesa">Despesa</option><option value="receita">Receita</option></select>
+        <button id="btnAddCat" class="btn">+</button>
+      </div>
+    </div>
+    <p class="versao">Finanças PWA · v<span id="versao"></span></p>
+  </section>
+</main>
+
+<button id="fab" class="fab" aria-label="Novo lançamento">+</button>
+
+<nav class="abas">
+  <button data-tela="inicio" class="on"><span>🏠</span>Início</button>
+  <button data-tela="resumo"><span>📊</span>Resumo</button>
+  <button data-tela="ajustes"><span>⚙️</span>Ajustes</button>
+</nav>
+
+<!-- MODAL LANÇAMENTO -->
+<div id="modal" class="modal" hidden>
+  <div class="folha">
+    <div class="folha-topo">
+      <button id="btnFechar" class="link">Cancelar</button>
+      <div class="seg pequeno">
+        <button data-tipo="despesa" class="on">Despesa</button>
+        <button data-tipo="receita">Receita</button>
+      </div>
+      <button id="btnExcluir" class="link perigo" hidden>Excluir</button>
+    </div>
+    <div class="valor" id="valorDisplay">R$ 0,00</div>
+    <div id="gradeCategorias" class="grade-cat"></div>
+    <div class="campos">
+      <input id="inpDescricao" placeholder="Descrição (opcional)" maxlength="80">
+      <input id="inpData" type="date">
+    </div>
+    <div class="teclado" id="teclado">
+      <button>1</button><button>2</button><button>3</button>
+      <button>4</button><button>5</button><button>6</button>
+      <button>7</button><button>8</button><button>9</button>
+      <button data-k="00">00</button><button>0</button><button data-k="del">⌫</button>
+    </div>
+    <button id="btnSalvar" class="btn salvar">Salvar</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="vendor/xlsx.mini.min.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
