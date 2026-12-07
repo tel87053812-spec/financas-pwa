@@ -1,5 +1,5 @@
 'use strict';
-const VERSAO = '1.1.0';
+const VERSAO = '1.1.1';
 
 /* ================= Utilidades ================= */
 const $ = (s, el = document) => el.querySelector(s);
@@ -492,5 +492,5 @@ function ligarEventos() {
   ligarEventos(); renderTudo();
   const voltouDoLogin = await Sync.lerRetornoLogin();
   Sync.sincronizar({ interativo: voltouDoLogin });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
+  if ('serviceWorker' in navigator) (navigator.serviceWorker.controller && navigator.serviceWorker.addEventListener('controllerchange', () => { if (!window._recarregou) { window._recarregou = true; location.reload(); } }), navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })).catch(console.error);
 })();
